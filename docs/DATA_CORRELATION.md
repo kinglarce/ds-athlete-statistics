@@ -7,6 +7,13 @@
 | **Previous race (Osaka)** | `EMAIL` | hansol@hyrox.kr, beeraniki@gmail.com |
 | **arcanys_athlete_benchmarks.csv** | `email` | Arcanys gym athletes |
 | **subtero_athlete_benchmarks.csv** | `email` | Subtero gym athletes |
+| **subtero_underground_athlete_benchmarks.csv** | `email` | Subtero Underground gym athletes (includes station-specific columns) |
+| **ethos_athlete_benchmarks.csv** | `email` | Ethos gym athletes |
+| **lokal_active_athlete_benchmarks.csv** | `email` | Lokal Active gym athletes |
+
+**File layout:** Source files (benchmarks, Osaka Excel/CSV) live in `data/sources/`. Processed output (osaka_unified.csv, athlete_cleaned.csv) is written to `data/processed/`.
+
+**Improving correlation:** Run `python scripts/update_osaka_emails.py` to replace Osaka Flag Mailing List emails that don't match benchmarks with emails from the benchmark pool. This ensures more athletes get gym attribution and realistic readiness scores.
 
 **Join:** `email` (normalized, lowercased) – correlates training benchmarks to athletes. Each athlete is attributed to one gym (Arcanys or Subtero) for comparison.
 

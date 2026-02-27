@@ -7,10 +7,10 @@ End-to-end workflow: file setup → ingest → clean → compare → visualize.
 ## Prerequisites
 
 - Docker & Docker Compose
-- Data files in `data/`:
+- Data files in `data/sources/`:
   - `Participants in Workout Osaka Day 1.xlsx` (or Day 2, 3)
   - `Osaka - Flag Mailing List.xlsx` (used when Participants have no per-athlete data)
-  - `Kaggle_Benchmarks.csv`
+  - Gym benchmark CSVs (arcanys, subtero, ethos, etc.)
 
 ---
 
@@ -47,12 +47,12 @@ If `/docs` is blank or endpoints return 404, rebuild: `docker compose build api 
 
 ## Step 2: Verify Data Files
 
-Ensure these exist:
+Ensure source files exist in `data/sources/`:
 
 ```bash
-ls -la data/
-# Previous race: Participants in Workout Osaka Day 1.xlsx (or 2, 3), Osaka - Flag Mailing List.xlsx
-# Gym benchmarks: arcanys_athlete_benchmarks.csv, subtero_athlete_benchmarks.csv
+ls -la data/sources/
+# Osaka: Participants in Workout Osaka Day 1.xlsx (or 2, 3), Osaka - Flag Mailing List.xlsx
+# Gym benchmarks: arcanys, subtero, subtero_underground, ethos, lokal_active
 ```
 
 **Gym benchmark files** must include:
@@ -75,7 +75,7 @@ ls -la data/
 | Lunges | `lunges_sec` | < 3:00 |
 | Wall Ball | `wall_ball_unbroken` | > 40 reps |
 
-Ready for Bangkok if total station score > 75.
+Race Ready if total station score > 75.
 
 **Scoring details:** See [docs/SCORING.md](docs/SCORING.md) for full explanation of the scoring system and basis.
 
@@ -129,10 +129,15 @@ docker compose --profile tools run ingest
 **Option C – API**
 
 ```bash
+# Full pipeline (process + db):
 curl -X POST "http://localhost:8000/sync/ingest"
+
+# Or step-by-step:
+curl -X POST "http://localhost:8000/sync/process"   # 1. Clean → data/processed
+curl -X POST "http://localhost:8000/sync/db"       # 2. Sync to DB + Redis
 ```
 
-Or use `hyrox.http` → `POST /sync/ingest`.
+Or use `hyrox.http` → `POST /sync/ingest` (or `POST /sync/process`, `POST /sync/db`).
 
 What happens:
 

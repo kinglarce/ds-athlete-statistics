@@ -1,7 +1,7 @@
 """
 HYROX Data Science Pipeline - Streamlit UI.
 
-Arcanys vs Subtero comparison: Readiness, Strength, Endurance, Running, Gymnastic, Burpees.
+Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active vs Subtero Underground: Readiness, Strength, Endurance, Running, Gymnastic, Burpees.
 """
 
 import os
@@ -126,20 +126,20 @@ def _gym_chart(df: pd.DataFrame, value_col: str, title: str, xlabel: str, chart_
     if df.empty or "gym" not in df.columns or value_col not in df.columns:
         return
     fig, ax = plt.subplots(figsize=(10, 5))
-    for gym in ["arcanys", "subtero"]:
+    for gym in ["arcanys", "subtero", "subtero_underground", "ethos", "lokal_active"]:
         sub = df[df["gym"].fillna("").str.lower() == gym]
         if not sub.empty:
             vals = sub[value_col].dropna()
             if not vals.empty:
                 if chart_type == "hist":
-                    ax.hist(vals, bins=12, alpha=0.6, label=gym.title(), edgecolor="white")
+                    ax.hist(vals, bins=12, alpha=0.6, label=gym.replace("_", " ").title(), edgecolor="white")
                 else:
-                    ax.boxplot([sub[value_col].dropna()], positions=[list(["arcanys", "subtero"]).index(gym)],
-                               labels=[gym.title()], patch_artist=True)
+                    ax.boxplot([sub[value_col].dropna()], positions=[["arcanys", "subtero", "subtero_underground", "ethos", "lokal_active"].index(gym)],
+                               labels=[gym.replace("_", " ").title()], patch_artist=True)
     if chart_type == "hist":
         ax.set_xlabel(xlabel)
         ax.set_ylabel("Athletes")
-    ax.set_title(f"{title} — Arcanys vs Subtero")
+    ax.set_title(f"{title} — Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active vs Subtero Underground")
     ax.legend()
     ax.grid(True, alpha=0.3)
     st.pyplot(fig)
@@ -153,9 +153,9 @@ def main() -> None:
         layout="wide",
     )
     st.title("🏃 HYROX Athletes Statistics")
-    st.caption("Arcanys vs Subtero: Gym comparison for upcoming race readiness")
+    st.caption("Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active vs Subtero Underground: Gym comparison for upcoming race readiness")
 
-    tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs([
         "📊 Readiness Breakdown",
         "💪 Strength",
         "🏃 Endurance",
@@ -164,13 +164,14 @@ def main() -> None:
         "🏋️ Burpees",
         "🔍 Lookup & Top 10",
         "🗄️ Cache",
+        "👤 Athlete Profile",
     ])
 
     df = fetch_breakdown_data()
 
     # Tab 1: Readiness Breakdown
     with tab1:
-        st.subheader("Readiness Breakdown: Arcanys vs Subtero")
+        st.subheader("Readiness Breakdown: Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active")
         if df.empty:
             st.warning("No data. Run `POST /sync/ingest` first.")
         else:
@@ -189,7 +190,7 @@ def main() -> None:
 
     # Tab 2: Strength
     with tab2:
-        st.subheader("Strength: Deadlift vs Sled Push — Arcanys vs Subtero")
+        st.subheader("Strength: Deadlift vs Sled Push — Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active")
         st.markdown("**Strength Transfer** = Sled Push (sec) / 1RM Deadlift (kg). Lower = better.")
         with st.expander("📖 Scoring (docs/SCORING.md)"):
             st.markdown(_scoring_doc())
@@ -199,15 +200,15 @@ def main() -> None:
         if not scatter_df.empty and "deadlift_1rm_kg" in scatter_df.columns and "sled_push_seconds" in scatter_df.columns:
             fig, ax = plt.subplots(figsize=(10, 6))
             if "gym" in scatter_df.columns and scatter_df["gym"].notna().any():
-                for gym in ["arcanys", "subtero"]:
+                for gym in ["arcanys", "subtero", "subtero_underground", "ethos", "lokal_active"]:
                     sub = scatter_df[scatter_df["gym"].fillna("").str.lower() == gym]
                     if not sub.empty:
-                        ax.scatter(sub["deadlift_1rm_kg"], sub["sled_push_seconds"], label=gym.title(), alpha=0.6, s=50)
+                        ax.scatter(sub["deadlift_1rm_kg"], sub["sled_push_seconds"], label=gym.replace("_", " ").title(), alpha=0.6, s=50)
             else:
                 ax.scatter(scatter_df["deadlift_1rm_kg"], scatter_df["sled_push_seconds"], alpha=0.6, s=50)
             ax.set_xlabel("Deadlift 1RM (kg)")
             ax.set_ylabel("Sled Push Time (sec)")
-            ax.set_title("Strength Transfer — Arcanys vs Subtero")
+            ax.set_title("Strength Transfer — Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active")
             ax.legend()
             ax.axhline(y=90, color="gray", linestyle="--", alpha=0.5)
             ax.grid(True, alpha=0.3)
@@ -218,7 +219,7 @@ def main() -> None:
 
     # Tab 3: Endurance
     with tab3:
-        st.subheader("Endurance: Race Run Pace vs 5k PB — Arcanys vs Subtero")
+        st.subheader("Endurance: Race Run Pace vs 5k PB — Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active")
         st.markdown("Race run pace (est. 65% of finish over 8km) vs 5k PB pace. Within 15% = +35 pts.")
         with st.expander("📖 Scoring (docs/SCORING.md)"):
             st.markdown(_scoring_doc())
@@ -229,11 +230,11 @@ def main() -> None:
         else:
             fig, ax = plt.subplots(figsize=(10, 6))
             if "gym" in df.columns:
-                for gym in ["arcanys", "subtero"]:
+                for gym in ["arcanys", "subtero", "subtero_underground", "ethos", "lokal_active"]:
                     sub = df[df["gym"].fillna("").str.lower() == gym]
                     if not sub.empty:
                         ax.scatter(sub["kaggle_5k_pace_min_per_km"], sub["race_run_pace_min_per_km"],
-                                   label=gym.title(), alpha=0.6, s=50)
+                                   label=gym.replace("_", " ").title(), alpha=0.6, s=50)
             else:
                 ax.scatter(df["kaggle_5k_pace_min_per_km"], df["race_run_pace_min_per_km"], alpha=0.6, s=50)
             lim = max(df["race_run_pace_min_per_km"].max(), df["kaggle_5k_pace_min_per_km"].max()) * 1.1
@@ -241,7 +242,7 @@ def main() -> None:
             ax.plot([0, lim], [0, lim * 1.15], "g:", alpha=0.5, label="15% threshold")
             ax.set_xlabel("5k PB Pace (min/km)")
             ax.set_ylabel("Race Run Pace (min/km)")
-            ax.set_title("Endurance — Arcanys vs Subtero")
+            ax.set_title("Endurance — Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active")
             ax.legend()
             ax.grid(True, alpha=0.3)
             st.pyplot(fig)
@@ -249,7 +250,7 @@ def main() -> None:
 
     # Tab 4: Running
     with tab4:
-        st.subheader("Running: 5k PB Pace — Arcanys vs Subtero")
+        st.subheader("Running: 5k PB Pace — Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active")
         st.markdown("5k run time distribution by gym. HYROX has 8×1km runs.")
         with st.expander("📖 Scoring (docs/SCORING.md)"):
             st.markdown(_scoring_doc())
@@ -264,7 +265,7 @@ def main() -> None:
 
     # Tab 5: Gymnastic (Wall Balls)
     with tab5:
-        st.subheader("Gymnastic: Wall Balls — Arcanys vs Subtero")
+        st.subheader("Gymnastic: Wall Balls — Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active")
         st.markdown("**wall_ball_unbroken**. Target: >40 for +15 pts (75-rep station).")
         with st.expander("📖 Scoring (docs/SCORING.md)"):
             st.markdown(_scoring_doc())
@@ -276,11 +277,11 @@ def main() -> None:
             _gym_chart(df, "wall_ball_unbroken", "Wall Ball Unbroken", "Unbroken Reps")
             fig, ax = plt.subplots(figsize=(10, 5))
             if "gym" in df.columns and "max_burpees_60s" in df.columns:
-                for gym in ["arcanys", "subtero"]:
+                for gym in ["arcanys", "subtero", "subtero_underground", "ethos", "lokal_active"]:
                     sub = df[df["gym"].fillna("").str.lower() == gym]
                     if not sub.empty:
                         ax.scatter(sub["max_burpees_60s"].fillna(0), sub["wall_ball_unbroken"].fillna(0),
-                                   label=gym.title(), alpha=0.6, s=50)
+                                   label=gym.replace("_", " ").title(), alpha=0.6, s=50)
             ax.axhline(y=40, color="gray", linestyle="--", alpha=0.5, label="Target (40)")
             ax.set_xlabel("Max Burpees (60s)")
             ax.set_ylabel("Wall Balls Unbroken")
@@ -292,7 +293,7 @@ def main() -> None:
 
     # Tab 6: Burpees
     with tab6:
-        st.subheader("Burpees — Arcanys vs Subtero")
+        st.subheader("Burpees — Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active")
         st.markdown("**max_burpees_60s**. Target: >25 for +8 pts.")
         with st.expander("📖 Scoring (docs/SCORING.md)"):
             st.markdown(_scoring_doc())
@@ -304,7 +305,7 @@ def main() -> None:
             _gym_chart(df, "max_burpees_60s", "Max Burpees (60s)", "Reps")
             if "2k_row_min" in df.columns:
                 st.divider()
-                st.subheader("2k Row — Arcanys vs Subtero")
+                st.subheader("2k Row — Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active")
                 st.markdown("Target: <8.5 min for +7 pts.")
                 _gym_chart(df, "2k_row_min", "2k Row Time (min)", "Time (min)")
 
@@ -366,6 +367,56 @@ def main() -> None:
                         st.info("Empty or no sample.")
         st.divider()
         st.caption("Redis Commander: http://localhost:8082 | CLI: `docker exec -it hyrox_redis redis-cli KEYS 'hyrox:*'`")
+
+    # Tab 9: Athlete Profile (Station Readiness by Athlete)
+    with tab9:
+        st.subheader("Station Readiness by Athlete")
+        st.markdown("Enter a bib to view the athlete's station scores and readiness breakdown.")
+        with st.expander("📖 Scoring (docs/SCORING.md)"):
+            st.markdown(_scoring_doc())
+        bib_profile = st.text_input("Bib number", key="athlete_profile_bib", placeholder="e.g. 90001")
+        if bib_profile:
+            verdict = fetch_readiness(bib_profile)
+            if verdict:
+                st.metric("Verdict", verdict["verdict"])
+                st.metric("Overall Readiness", f"{verdict.get('race_readiness_score', 0)}/100")
+                station_data = verdict.get("station_readiness_by_athlete")
+                if station_data:
+                    st.divider()
+                    st.subheader("Station Readiness")
+                    exclude_keys = {"athlete_id", "anonymized_name"}
+                    station_rows = {k: v for k, v in station_data.items() if k not in exclude_keys}
+                    if station_rows:
+                        st.dataframe(
+                            pd.DataFrame([{"Station": k, "Points": v} for k, v in station_rows.items()]),
+                            use_container_width=True,
+                            hide_index=True,
+                        )
+                st.divider()
+                st.subheader("Readiness by Category")
+                categories = [
+                    ("Strength", verdict.get("points_strength", 0), 35),
+                    ("Endurance", verdict.get("points_endurance", 0), 35),
+                    ("Running", verdict.get("points_endurance", 0), 35),
+                    ("Gymnastic", verdict.get("points_wall_balls", 0), 15),
+                    ("Burpees", verdict.get("points_burpees", 0), 8),
+                    ("Overall", verdict.get("race_readiness_score", 0), 100),
+                ]
+                labels = [c[0] for c in categories]
+                values = [c[1] for c in categories]
+                max_vals = [c[2] for c in categories]
+                pct = [100 * v / m if m > 0 else 0 for v, m in zip(values, max_vals)]
+                fig, ax = plt.subplots(figsize=(10, 5))
+                bars = ax.barh(labels, pct, color=["#2ecc71" if v >= 70 else "#f39c12" if v >= 40 else "#e74c3c" for v in pct])
+                ax.set_xlim(0, 105)
+                ax.set_xlabel("% of Max")
+                ax.set_title(f"Athlete {verdict.get('anonymized_name', bib_profile)} — Readiness by Category")
+                ax.bar_label(bars, labels=[f"{v:.0f}%" for v in pct], padding=3)
+                st.pyplot(fig)
+                plt.close()
+                st.json(verdict)
+            else:
+                st.error("Athlete not found.")
 
 
 if __name__ == "__main__":

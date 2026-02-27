@@ -70,7 +70,7 @@ def _get_slowest_station_and_prescription(data: dict) -> tuple[str, str]:
     if wall_balls == 0:
         prescriptions.append(
             "• Wall Balls: 3x/week unbroken sets. Build from 20→30→40 reps. "
-            "Target >40 unbroken for Bangkok readiness."
+            "Target >40 unbroken for race readiness."
         )
 
     if not prescriptions:
@@ -151,7 +151,7 @@ def generate_report(bib: str) -> Path | None:
     race_score = data.get("race_readiness_score", 0)
     c.drawString(50, y, f"{verdict} (Score: {race_score}/100)")
     y -= 18
-    c.drawString(50, y, "Readiness logic: Score > 75 = Ready for Bangkok")
+    c.drawString(50, y, "Readiness logic: Score > 75 = Race Ready")
     y -= 35
 
     # Slowest station

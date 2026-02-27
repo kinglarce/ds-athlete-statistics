@@ -8,7 +8,7 @@ This document explains how athlete readiness is scored for the upcoming race (e.
 
 **Race Readiness Score** is a 0–100 composite. Athletes with **score > 75** are classified as **RACE_READY**; otherwise **TRAINING_REQUIRED**.
 
-Scoring uses two systems, and the **higher** of the two is used:
+Scoring uses two systems; the **minimum** of the two is used to avoid over-scoring when station data relies on proxies or derived values:
 
 1. **Legacy scoring** – based on strength transfer, endurance (run pace), wall balls, burpees, and 2k row
 2. **Station scoring** – per-HYROX-station benchmarks when available (ski erg, sled push, sled pull, burpees broad jump, row, farmers carry, lunges, wall ball)
@@ -51,9 +51,9 @@ Strength Transfer = Sled Push Time (sec) / 1RM Deadlift (kg)
 
 ### Burpees
 
-- **max_burpees_60s** = max burpees in 60 seconds
-- **> 25** = ready (+8 pts)
-- Proxy for burpee broad jump (80 m) power-endurance
+- **max_burpees_60s** = max burpees in 60 seconds → **> 25** = ready (+8 pts)
+- **burpees_broad_jump_sec** = 80 m time (seconds) → **≤ 240** (4 min) = ready (+8 pts)
+- Either metric counts; legacy and station scoring are aligned
 
 ### 2k Row
 
@@ -85,7 +85,7 @@ Thresholds are based on HYROXDataLab and typical 1:20–1:30 finisher profiles.
 ## Data Sources
 
 - **Previous race**: Osaka (Participants Day 1–3, Flag Mailing List) – finish times, bibs, emails
-- **Benchmarks**: `arcanys_athlete_benchmarks.csv`, `subtero_athlete_benchmarks.csv` – gym-attributed training data
+- **Benchmarks**: `arcanys_athlete_benchmarks.csv`, `subtero_athlete_benchmarks.csv`, `subtero_underground_athlete_benchmarks.csv`, `ethos_athlete_benchmarks.csv`, `lokal_active_athlete_benchmarks.csv` – gym-attributed training data
 - **Join key**: `email` (normalized, lowercased)
 
 ### Benchmark Columns
@@ -109,7 +109,9 @@ Thresholds are based on HYROXDataLab and typical 1:20–1:30 finisher profiles.
 - **RACE_READY** (displayed as "Race Ready"): score > 75
 - **TRAINING_REQUIRED**: score ≤ 75
 
-Bottleneck = stations with 0 pts (when using station scoring).
+**Bottleneck** = components with 0 pts. When legacy limits the score, bottleneck lists legacy components (Strength, Endurance, Wall Ball, Burpees, 2k Row). When station limits, it lists HYROX stations.
+
+**Display alignment:** When the score is limited by legacy, `station_readiness_by_athlete` shows the legacy breakdown (Strength, Endurance, Wall Ball, Burpees, Row) so the display matches the actual score. No more mismatch between points_burpees: 0 and Burpees Broad Jump: 12.5.
 
 ### Data proxies when benchmarks missing
 

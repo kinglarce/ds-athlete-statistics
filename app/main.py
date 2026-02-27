@@ -38,6 +38,7 @@ from app.readiness_service import (
     get_leaderboard_from_processed,
     get_readiness_by_bib,
     get_scatter_data,
+    get_station_readiness_by_athlete,
     get_station_readiness_by_gym,
     get_top10_strength_transfer,
     reset_cache,
@@ -186,9 +187,8 @@ async def sync_ingest_status():
     )
 
 
-@sync_router.post("/ingest")
-async def sync_ingest(db: Session = Depends(get_db)):
-    """Run ingest script to load Previous Race (Day 1-3) and Athletes Data, then sync to DB."""
+def _run_process_script() -> tuple[int, str]:
+    """Run ingest_data.py (clean data → data/processed). Returns (returncode, stdout)."""
     script = Path(__file__).resolve().parent.parent / "scripts" / "ingest_data.py"
     result = subprocess.run(
         [sys.executable, str(script)],
@@ -196,8 +196,34 @@ async def sync_ingest(db: Session = Depends(get_db)):
         text=True,
         cwd=str(script.parent.parent),
     )
-    if result.returncode != 0:
-        raise HTTPException(status_code=500, detail=result.stderr or result.stdout)
+    return result.returncode, result.stdout or result.stderr or ""
+
+
+@sync_router.post("/process")
+async def sync_process():
+    """
+    Step 1: Clean source data and write to data/processed.
+    Reads from data/sources (or data/), outputs osaka_unified.csv and athlete_cleaned.csv.
+    """
+    returncode, stdout = _run_process_script()
+    if returncode != 0:
+        raise HTTPException(status_code=500, detail=stdout)
+    return JSONResponse(
+        content={
+            "status": "ok",
+            "step": "process",
+            "message": "Cleaned data written to data/processed. Run POST /sync/db to sync to DB and Redis.",
+            "stdout": stdout,
+        }
+    )
+
+
+@sync_router.post("/db")
+async def sync_db(db: Session = Depends(get_db)):
+    """
+    Step 2: Sync data/processed to PostgreSQL and warm Redis cache.
+    Requires osaka_unified.csv and athlete_cleaned.csv (run POST /sync/process first).
+    """
     reset_cache()
     try:
         ensure_athletes_schema()
@@ -208,7 +234,7 @@ async def sync_ingest(db: Session = Depends(get_db)):
             status_code=200,
             content={
                 "status": "ok",
-                "message": result.stdout,
+                "step": "db",
                 "db_sync": {
                     "error": str(e),
                     "athletes_upserted": 0,
@@ -216,13 +242,51 @@ async def sync_ingest(db: Session = Depends(get_db)):
                     "training_required": 0,
                 },
                 "redis_cache": {"error": str(e)},
-                "warning": "Ingest succeeded but DB sync failed. Check PostgreSQL and DATABASE_URL.",
+                "warning": "DB sync failed. Check PostgreSQL and DATABASE_URL.",
             },
         )
     return JSONResponse(
         content={
             "status": "ok",
-            "message": result.stdout,
+            "step": "db",
+            "db_sync": sync_result,
+            "redis_cache": cache_warm,
+            "message": "Data synced to DB and Redis cache warmed.",
+        }
+    )
+
+
+@sync_router.post("/ingest")
+async def sync_ingest(db: Session = Depends(get_db)):
+    """Full pipeline: run process (clean data) then db (sync to DB + warm Redis)."""
+    returncode, stdout = _run_process_script()
+    if returncode != 0:
+        raise HTTPException(status_code=500, detail=stdout)
+    reset_cache()
+    try:
+        ensure_athletes_schema()
+        sync_result = sync_processed_to_db(db)
+        cache_warm = warm_redis_cache(db)
+    except Exception as e:
+        return JSONResponse(
+            status_code=200,
+            content={
+                "status": "ok",
+                "message": stdout,
+                "db_sync": {
+                    "error": str(e),
+                    "athletes_upserted": 0,
+                    "race_ready": 0,
+                    "training_required": 0,
+                },
+                "redis_cache": {"error": str(e)},
+                "warning": "Process succeeded but DB sync failed. Check PostgreSQL and DATABASE_URL.",
+            },
+        )
+    return JSONResponse(
+        content={
+            "status": "ok",
+            "message": stdout,
             "db_sync": sync_result,
             "redis_cache": cache_warm,
         }
@@ -362,7 +426,7 @@ async def get_top10():
 
 @app.get("/readiness/{bib}", tags=["readiness"])
 async def get_readiness(bib: str, db: Session = Depends(get_db)):
-    """Return Ready for Bangkok verdict for athlete by bib number."""
+    """Return Race Ready verdict for athlete by bib number. Includes station_readiness_by_athlete."""
     data = get_readiness_by_bib(bib)
     if not data:
         db_data = get_athlete_gaps(db, bib)
@@ -383,6 +447,9 @@ async def get_readiness(bib: str, db: Session = Depends(get_db)):
             }
     if not data:
         raise HTTPException(status_code=404, detail="Athlete not found")
+    station_readiness = get_station_readiness_by_athlete(bib)
+    if station_readiness:
+        data["station_readiness_by_athlete"] = station_readiness
     return JSONResponse(content=data)
 
 

@@ -4,7 +4,8 @@ import pandas as pd
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-DATA_DIR.mkdir(exist_ok=True)
+SOURCES_DIR = DATA_DIR / "sources"
+SOURCES_DIR.mkdir(parents=True, exist_ok=True)
 
 df = pd.DataFrame({
     "Athlete ID": [1, 2, 3, 4, 5],
@@ -13,6 +14,6 @@ df = pd.DataFrame({
     "Sled Push (sec)": [95, 78, 110, 72, 102],
 })
 
-out = DATA_DIR / "Participants in Workout Osaka Day 1.xlsx"
+out = SOURCES_DIR / "Participants in Workout Osaka Day 1.xlsx"
 df.to_excel(out, index=False)
 print(f"Created {out}")

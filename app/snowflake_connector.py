@@ -1,5 +1,5 @@
 """
-Snowflake connector module for exporting 'Ready for Bangkok' reports.
+Snowflake connector module for exporting 'Race Ready' reports.
 
 Simulates data warehouse export for HYROX APAC scaling to 18,000 athletes.
 """
@@ -55,5 +55,5 @@ def export_ready_for_bangkok_report(
         "status": "success",
         "warehouse": settings.snowflake_warehouse,
         "database": settings.snowflake_database,
-        "message": f"Ready for Bangkok: {len(report_df)} athletes",
+        "message": f"Race Ready: {len(report_df)} athletes",
     }

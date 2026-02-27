@@ -2,6 +2,9 @@
 
 from pydantic_settings import BaseSettings
 
+# Gyms for comparison (Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active)
+GYM_NAMES = ["arcanys", "subtero", "subtero_underground", "ethos", "lokal_active"]
+
 
 class Settings(BaseSettings):
     """Load configuration from environment variables."""

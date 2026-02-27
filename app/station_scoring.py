@@ -110,18 +110,22 @@ def compute_station_scores(benchmarks_df: pd.DataFrame) -> pd.DataFrame:
     else:
         scores["sled_pull_pts"] = zero_pts.copy()
 
-    # burpees_broad_jump
-    bbj_col = next((c for c in df.columns if "burpee" in c.lower() or "broad_jump" in c.lower() or "broadjump" in c.lower()), None)
-    if bbj_col:
-        bbj_sec = _get_station_time_sec(df, bbj_col)
+    # burpees_broad_jump: prefer time (burpees_broad_jump_sec) over reps (max_burpees_60s)
+    # max_burpees_60s is reps, NOT seconds - must not be used in time-based scoring
+    bbj_time_col = next(
+        (c for c in df.columns if ("broad_jump" in c.lower() or "broadjump" in c.lower() or "burpees_broad" in c.lower())
+        and ("sec" in c.lower() or "time" in c.lower())),
+        None,
+    )
+    burpee_rep_col = next((c for c in df.columns if "max_burpees" in c.lower()), None)
+    if bbj_time_col:
+        bbj_sec = _get_station_time_sec(df, bbj_time_col)
         scores["burpees_broad_jump_pts"] = (score_station_time(bbj_sec, STATION_THRESHOLDS["burpees_broad_jump"]).astype(int) * POINTS_PER_STATION)
+    elif burpee_rep_col:
+        burpees = _safe_float(df[burpee_rep_col], 0)
+        scores["burpees_broad_jump_pts"] = (burpees >= 25).astype(int) * POINTS_PER_STATION
     else:
-        burpee_col = next((c for c in df.columns if "burpee" in c.lower() or "max_burpees" in c.lower()), None)
-        if burpee_col:
-            burpees = _safe_float(df[burpee_col], 0)
-            scores["burpees_broad_jump_pts"] = (burpees >= 25).astype(int) * POINTS_PER_STATION
-        else:
-            scores["burpees_broad_jump_pts"] = zero_pts.copy()
+        scores["burpees_broad_jump_pts"] = zero_pts.copy()
 
     # row: 1000m or scale from 2k
     row_col = next((c for c in df.columns if "row" in c.lower() and "1000" in c.lower()), None)

@@ -3,7 +3,7 @@ HYROX Data Science Pipeline - Data Ingestion Script.
 
 Ingests:
 - Previous race: Osaka (Participants in Workout Osaka Day 1-3, Osaka Flag Mailing List)
-- Gym benchmarks: arcanys_athlete_benchmarks.csv, subtero_athlete_benchmarks.csv
+- Gym benchmarks: arcanys, subtero, subtero_underground, ethos, lokal_active
 
 Exports cleaned data with gym attribution for Arcanys vs Subtero comparison.
 """
@@ -14,7 +14,8 @@ from pathlib import Path
 import pandas as pd
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-OUTPUT_DIR = DATA_DIR / "processed"
+SOURCES_DIR = DATA_DIR / "sources"  # CSV/Excel source files (benchmarks, Osaka)
+OUTPUT_DIR = DATA_DIR / "processed"  # Cleaned output (osaka_unified.csv, athlete_cleaned.csv)
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -64,7 +65,9 @@ def load_osaka_day(file_path: Path, day: int) -> pd.DataFrame:
             for x in ["START_NO", "FINISHNET", "BIB", "PARTICIPANT"]
         )
         if not has_per_athlete:
-            flag_path = DATA_DIR / "Osaka - Flag Mailing List.xlsx"
+            flag_path = SOURCES_DIR / "Osaka - Flag Mailing List.xlsx"
+            if not flag_path.exists():
+                flag_path = DATA_DIR / "Osaka - Flag Mailing List.xlsx"
             if flag_path.exists():
                 return _load_osaka_flag_by_day(flag_path, day)
             return pd.DataFrame()
@@ -120,7 +123,9 @@ def load_all_osaka_days() -> dict[int, pd.DataFrame]:
             f"Participants in Workout Osaka Day {day}-SQL.csv",
             f"Participants in Workout Osaka Day {day}.csv",
         ]:
-            path = DATA_DIR / pattern
+            path = SOURCES_DIR / pattern
+            if not path.exists() and DATA_DIR != SOURCES_DIR:
+                path = DATA_DIR / pattern  # fallback for backward compatibility
             if path.exists():
                 df = load_osaka_day(path, day)
                 if not df.empty:
@@ -128,7 +133,9 @@ def load_all_osaka_days() -> dict[int, pd.DataFrame]:
                 break
     # If no per-athlete data from Day files, use Osaka Flag for all 3 days (simulate pace)
     if not result:
-        flag_path = DATA_DIR / "Osaka - Flag Mailing List.xlsx"
+        flag_path = SOURCES_DIR / "Osaka - Flag Mailing List.xlsx"
+        if not flag_path.exists():
+            flag_path = DATA_DIR / "Osaka - Flag Mailing List.xlsx"
         if flag_path.exists():
             for day in (1, 2, 3):
                 result[day] = _load_osaka_flag_by_day(flag_path, day)
@@ -242,10 +249,17 @@ def _load_gym_benchmarks(file_path: Path, gym_name: str) -> pd.DataFrame:
 
 
 def load_gym_benchmarks(previous_race_emails: list[str] | None = None) -> pd.DataFrame:
-    """Load Arcanys + Subtero benchmarks, merge with gym column. Extend for missing emails."""
-    arcanys = _load_gym_benchmarks(DATA_DIR / "arcanys_athlete_benchmarks.csv", "arcanys")
-    subtero = _load_gym_benchmarks(DATA_DIR / "subtero_athlete_benchmarks.csv", "subtero")
-    combined = pd.concat([arcanys, subtero], ignore_index=True)
+    """Load gym benchmarks (Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active), merge with gym column."""
+    def _bench_path(name: str) -> Path:
+        p = SOURCES_DIR / name
+        return p if p.exists() else DATA_DIR / name
+
+    arcanys = _load_gym_benchmarks(_bench_path("arcanys_athlete_benchmarks.csv"), "arcanys")
+    subtero = _load_gym_benchmarks(_bench_path("subtero_athlete_benchmarks.csv"), "subtero")
+    subtero_ug = _load_gym_benchmarks(_bench_path("subtero_underground_athlete_benchmarks.csv"), "subtero_underground")
+    ethos = _load_gym_benchmarks(_bench_path("ethos_athlete_benchmarks.csv"), "ethos")
+    lokal_active = _load_gym_benchmarks(_bench_path("lokal_active_athlete_benchmarks.csv"), "lokal_active")
+    combined = pd.concat([arcanys, subtero, subtero_ug, ethos, lokal_active], ignore_index=True)
     if combined.empty:
         return pd.DataFrame()
     # Dedupe by email (first gym wins)
@@ -327,7 +341,7 @@ def derive_sled_push_seconds(osaka_df: pd.DataFrame, kaggle_df: pd.DataFrame) ->
 
 
 def main() -> None:
-    """Run full ingestion pipeline: previous race (Osaka) + gym benchmarks (Arcanys, Subtero)."""
+    """Run full ingestion pipeline: previous race (Osaka) + gym benchmarks (Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active)."""
     print("Loading previous race (Osaka) Day 1, 2, 3...")
     osaka_by_day = load_all_osaka_days()
     if not osaka_by_day:
@@ -335,7 +349,7 @@ def main() -> None:
         return
     unified = build_unified_osaka(osaka_by_day)
     emails = unified["email"].dropna().astype(str).str.strip().str.lower().unique().tolist()
-    print("Loading gym benchmarks (Arcanys + Subtero)...")
+    print("Loading gym benchmarks (Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active)...")
     benchmarks = load_gym_benchmarks(previous_race_emails=emails)
     if benchmarks.empty:
         print("No gym benchmarks found. Using default deadlift for sled derivation.")

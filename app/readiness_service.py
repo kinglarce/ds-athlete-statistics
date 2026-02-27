@@ -200,6 +200,44 @@ STATION_LABELS = {
 }
 
 
+def get_station_readiness_by_athlete(bib: str) -> dict | None:
+    """
+    Return per-station readiness for a single athlete.
+    When score is limited by legacy, shows legacy breakdown (Strength, Endurance, etc.) so display matches score.
+    Otherwise shows 8 HYROX stations (Ski Erg, Sled Push, etc.).
+    """
+    df = _ensure_readiness()
+    if df.empty:
+        return None
+    bib_norm = _normalize_bib(bib)
+    df_ids = df["athlete_id"].apply(_normalize_bib)
+    row = df[df_ids == bib_norm]
+    if row.empty:
+        return None
+    r = row.iloc[0]
+    result = {"athlete_id": str(r["athlete_id"]), "anonymized_name": str(r["anonymized_name"])}
+    # When legacy limits the score, show legacy breakdown so it matches race_readiness_score
+    limited_by = str(r.get("score_limited_by", "") or "")
+    station_cols = [c for c in STATION_LABELS if c in df.columns]
+    if limited_by == "legacy" or not station_cols:
+        result["Strength"] = float(r.get("points_strength", 0) or 0)
+        result["Endurance"] = float(r.get("points_endurance", 0) or 0)
+        result["Wall Ball"] = float(r.get("points_wall_balls", 0) or 0)
+        result["Burpees"] = float(r.get("points_burpees", 0) or 0)
+        result["Row"] = float(r.get("points_2k_row", 0) or 0)
+        result["Station Total"] = (
+            result["Strength"] + result["Endurance"] + result["Wall Ball"]
+            + result["Burpees"] + result["Row"]
+        )
+        result["score_source"] = "legacy"
+    else:
+        for col in station_cols:
+            result[STATION_LABELS[col]] = float(r.get(col, 0) or 0)
+        result["Station Total"] = sum(result.get(STATION_LABELS[c], 0) for c in station_cols)
+        result["score_source"] = "station"
+    return result
+
+
 def get_station_readiness_by_gym() -> list[dict]:
     """
     Return per-gym, per-station readiness: count of athletes ready (pts > 0) vs total.
@@ -212,11 +250,12 @@ def get_station_readiness_by_gym() -> list[dict]:
     if not station_cols:
         return []
     result = []
-    for gym in ["arcanys", "subtero"]:
+    from app.config import GYM_NAMES
+    for gym in GYM_NAMES:
         sub = df[df["gym"].fillna("").str.lower() == gym]
         if sub.empty:
             continue
-        row = {"gym": gym.title(), "total_athletes": len(sub)}
+        row = {"gym": gym.replace("_", " ").title(), "total_athletes": len(sub)}
         for col in station_cols:
             ready = (sub[col] > 0).sum()
             total = len(sub)

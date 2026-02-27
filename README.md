@@ -138,12 +138,28 @@ TTL hyrox:osaka_day1:leaderboard
 
 ## Data Loaders
 
+**Email correlation:** Osaka race data joins with gym benchmarks on `email`. To improve correlation (so more athletes get gym attribution), run:
+
+```bash
+python scripts/update_osaka_emails.py
+```
+
+This updates `Osaka - Flag Mailing List.xlsx` so emails match gym benchmark files (arcanys, subtero, subtero_underground, ethos, lokal_active). A backup is saved as `Osaka - Flag Mailing List.backup.xlsx`.
+
+Source files live in `data/sources/`. Create the folder and place:
+
 | Source | Format |
 |--------|--------|
 | Participants in Workout Osaka Day 1.xlsx | Excel or `-SQL.csv` |
 | Participants in Workout Osaka Day 2.xlsx | Excel or `-SQL.csv` |
 | Participants in Workout Osaka Day 3.xlsx | Excel or `-SQL.csv` |
+| Osaka - Flag Mailing List.xlsx | Excel (fallback when Day files lack per-athlete data) |
 | Kaggle_Benchmarks.csv | CSV |
+| arcanys_athlete_benchmarks.csv | CSV |
+| subtero_athlete_benchmarks.csv | CSV |
+| subtero_underground_athlete_benchmarks.csv | CSV (includes ski_erg, sled_push, sled_pull, burpees_broad_jump, row_1000m) |
+| ethos_athlete_benchmarks.csv | CSV |
+| lokal_active_athlete_benchmarks.csv | CSV |
 
 ## Cleaning & Anonymization
 
@@ -158,7 +174,7 @@ TTL hyrox:osaka_day1:leaderboard
 
 ## Readiness Logic
 
-**Ready for Bangkok** if:
+**Race Ready** if:
 1. Strength Transfer score < 0.8
 2. Running pace consistent across Osaka Day 1, 2, 3 (CV < 5%)
 
@@ -213,8 +229,16 @@ docker compose --profile tools run ingest
 ```
 
 **Via API** (when API is running):
+
+Full pipeline (process + db):
 ```bash
 curl -X POST "http://localhost:8000/sync/ingest"
+```
+
+Or step by step:
+```bash
+curl -X POST "http://localhost:8000/sync/process"   # 1. Clean data → data/processed
+curl -X POST "http://localhost:8000/sync/db"       # 2. Sync to DB + warm Redis
 ```
 
 ### 4. Readiness Lookup
@@ -241,9 +265,11 @@ Open `http://localhost:8501` for scatter plot (Deadlift vs Sled Push) and readin
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/sync/ingest` | Run ingest script (Osaka Day 1-3 + Kaggle) |
+| POST | `/sync/process` | Step 1: Clean source data → data/processed (osaka_unified.csv, athlete_cleaned.csv) |
+| POST | `/sync/db` | Step 2: Sync processed to PostgreSQL + warm Redis |
+| POST | `/sync/ingest` | Full pipeline: process + db (backward compatible) |
 | POST | `/sync/reset` | Clear processed data and Redis cache |
-| GET | `/readiness/{bib}` | Return Ready for Bangkok verdict |
+| GET | `/readiness/{bib}` | Return Race Ready verdict |
 | GET | `/readiness/breakdown` | Full readiness metrics for all athletes (Redis) |
 | GET | `/readiness/scatter-data` | Deadlift vs Sled Push for scatter plot |
 | GET | `/readiness/top10` | Top 10 Strength Transfer athletes (Redis cache) |
@@ -262,7 +288,7 @@ This pipeline helps HYROX APAC scale to Bangkok by:
 2. **Anonymization** – GDPR-friendly athlete handling for analytics
 3. **Low-Latency Leaderboards** – Redis caching for real-time Osaka Day 1 rankings
 4. **Readiness Scoring** – Objective metrics (Aerobic Efficiency, Strength Transfer) to prioritize athlete support
-5. **Data Warehouse Ready** – Snowflake connector simulates exporting "Ready for Bangkok" reports for BI dashboards and regional planning
+5. **Data Warehouse Ready** – Snowflake connector simulates exporting "Race Ready" reports for BI dashboards and regional planning
 6. **Visualization** – Streamlit charts for coaches and operations to identify gaps and trends
 
 ## Data File Formats

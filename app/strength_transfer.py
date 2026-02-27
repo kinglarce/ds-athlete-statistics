@@ -100,8 +100,9 @@ def compute_readiness(
         "finish_time_seconds": "mean",
         "email": "first",
     }
-    for c in ["5k_run_min", "1km_run_min", "wall_ball_unbroken", "max_burpees_60s", "2k_row_min", "experience_level", "gym",
-              "wall_ball_weight_kg", "barbell_weight_kg", "wall_ball_race_reps", "farmers_carry_sec", "lunges_sec"]:
+    for c in ["5k_run_min", "1km_run_min", "wall_ball_unbroken", "max_burpees_60s", "2k_row_min", "burpees_broad_jump_sec",
+              "experience_level", "gym", "wall_ball_weight_kg", "barbell_weight_kg", "wall_ball_race_reps",
+              "farmers_carry_sec", "lunges_sec"]:
         if c in strength_df.columns:
             agg_spec[c] = "first"
     agg_spec = {k: v for k, v in agg_spec.items() if k in strength_df.columns}
@@ -134,11 +135,15 @@ def compute_readiness(
                 station_scores["email"] = station_scores["email"].astype(str).str.strip().str.lower()
                 merged = pd.merge(merged, station_scores[["email", "station_total"]], on="email", how="left", suffixes=("", "_st"))
             station_total = merged["station_total"].fillna(0)
-            merged["race_readiness_score"] = pd.concat([legacy, station_total], axis=1).max(axis=1)
+            # Use min to avoid over-scoring when station data uses proxies/derived values
+            merged["race_readiness_score"] = pd.concat([legacy, station_total], axis=1).min(axis=1)
+            merged["score_limited_by"] = (legacy < station_total).map(lambda x: "legacy" if x else "station")
         else:
             merged["race_readiness_score"] = legacy
+            merged["score_limited_by"] = "legacy"
     else:
         merged["race_readiness_score"] = legacy
+        merged["score_limited_by"] = "legacy"
 
     merged["ready_for_next_race"] = merged["race_readiness_score"] > READY_SCORE_THRESHOLD
 
@@ -150,20 +155,27 @@ def compute_readiness(
     merged["points_endurance"] = ((race_run_pace <= kaggle_pace * 1.15) & (kaggle_pace > 0)).astype(int) * 35
     wall_balls = merged.get("wall_ball_unbroken", pd.Series(0, index=merged.index)).fillna(0)
     merged["points_wall_balls"] = (wall_balls > 40).astype(int) * 15
-    burpees = merged.get("max_burpees_60s", pd.Series(0, index=merged.index)).fillna(0)
-    merged["points_burpees"] = (burpees > 25).astype(int) * 8
+    # Burpees: max_burpees_60s > 25 (reps) OR burpees_broad_jump_sec <= 240 (4 min)
+    burpees_reps = merged.get("max_burpees_60s", pd.Series(0, index=merged.index)).fillna(0)
+    bbj_sec = merged.get("burpees_broad_jump_sec", pd.Series(0, index=merged.index))
+    bbj_sec = pd.to_numeric(bbj_sec, errors="coerce").fillna(0)
+    merged["points_burpees"] = ((burpees_reps > 25) | ((bbj_sec > 0) & (bbj_sec <= 240))).astype(int) * 8
     row_min = merged.get("2k_row_min", pd.Series(10, index=merged.index)).fillna(10)
     merged["points_2k_row"] = (row_min < 8.5).astype(int) * 7
 
-    # Bottleneck from lowest-scoring stations (when using station scoring)
-    if "ski_erg_pts" in merged.columns:
-        station_cols = [c for c in merged.columns if c.endswith("_pts")]
-        merged["bottleneck"] = merged.apply(
-            lambda r: _station_bottleneck(r, station_cols) if station_cols else "",
-            axis=1,
-        )
-    else:
-        merged["bottleneck"] = ""
+    # Bottleneck: show limiting components (0 pts). Use legacy when it caps the score.
+    legacy_series = _legacy_readiness_score(merged)
+    stot = merged.get("station_total", pd.Series(0, index=merged.index)).fillna(0)
+    station_cols = [c for c in merged.columns if c.endswith("_pts")]
+
+    def _bottleneck_row(r):
+        leg = float(legacy_series.loc[r.name]) if r.name in legacy_series.index else 100
+        st = float(stot.loc[r.name]) if r.name in stot.index else 100
+        if leg < st or not station_cols:
+            return _legacy_bottleneck(r)
+        return _station_bottleneck(r, station_cols)
+
+    merged["bottleneck"] = merged.apply(_bottleneck_row, axis=1)
 
     return merged
 
@@ -177,11 +189,29 @@ def _legacy_readiness_score(merged: pd.DataFrame) -> pd.Series:
     points_endurance = ((race_run_pace <= kaggle_pace * 1.15) & (kaggle_pace > 0)).astype(int) * 35
     wall_balls = merged.get("wall_ball_unbroken", pd.Series(0, index=merged.index)).fillna(0)
     points_wall = (wall_balls > 40).astype(int) * 15
-    burpees = merged.get("max_burpees_60s", pd.Series(0, index=merged.index)).fillna(0)
-    points_burpees = (burpees > 25).astype(int) * 8
+    burpees_reps = merged.get("max_burpees_60s", pd.Series(0, index=merged.index)).fillna(0)
+    bbj_sec = merged.get("burpees_broad_jump_sec", pd.Series(0, index=merged.index))
+    bbj_sec = pd.to_numeric(bbj_sec, errors="coerce").fillna(0)
+    points_burpees = ((burpees_reps > 25) | ((bbj_sec > 0) & (bbj_sec <= 240))).astype(int) * 8
     row_min = merged.get("2k_row_min", pd.Series(10, index=merged.index)).fillna(10)
     points_row = (row_min < 8.5).astype(int) * 7
     return points_strength + points_endurance + points_wall + points_burpees + points_row
+
+
+def _legacy_bottleneck(row: pd.Series) -> str:
+    """Return comma-separated list of legacy components with 0 pts."""
+    parts = []
+    if row.get("points_strength", 0) == 0:
+        parts.append("Strength")
+    if row.get("points_endurance", 0) == 0:
+        parts.append("Endurance")
+    if row.get("points_wall_balls", 0) == 0:
+        parts.append("Wall Ball")
+    if row.get("points_burpees", 0) == 0:
+        parts.append("Burpees")
+    if row.get("points_2k_row", 0) == 0:
+        parts.append("2k Row")
+    return ", ".join(parts) if parts else ""
 
 
 def _station_bottleneck(row: pd.Series, station_cols: list[str]) -> str:

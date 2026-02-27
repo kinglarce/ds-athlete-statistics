@@ -14,6 +14,8 @@ GET {{baseUrl}}/health
 ### SYNC - Data ingest & reset
 ### ============================================
 GET {{baseUrl}}/sync/ingest/status
+POST {{baseUrl}}/sync/process
+POST {{baseUrl}}/sync/db
 POST {{baseUrl}}/sync/ingest
 POST {{baseUrl}}/sync/reset
 
