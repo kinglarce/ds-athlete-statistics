@@ -1,0 +1,31 @@
+# HYROX Race-Ready Pipeline Dependencies
+# Core API
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+python-multipart==0.0.17
+
+# Data processing
+pandas==2.2.3
+openpyxl==3.1.5
+
+# Database & cache
+asyncpg==0.30.0
+redis==5.2.1
+sqlalchemy[asyncio]==2.0.36
+psycopg2-binary==2.9.10
+
+# Snowflake connector (simulation)
+snowflake-connector-python==3.14.0
+
+# Visualization
+streamlit==1.41.1
+matplotlib==3.9.2
+seaborn==0.13.2
+
+# PDF generation
+reportlab==4.2.5
+
+# Utilities
+python-dotenv==1.0.1
+pydantic==2.10.3
+pydantic-settings==2.6.1

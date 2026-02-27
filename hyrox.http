@@ -1,0 +1,44 @@
+### HYROX Pipeline - REST Client
+### Use with VS Code REST Client or Cursor: Cmd+Alt+R (Mac) or Ctrl+Alt+R (Win)
+### See http://localhost:8000/docs for interactive API documentation.
+
+@baseUrl = http://localhost:8000
+
+### ============================================
+### HEALTH
+### ============================================
+GET {{baseUrl}}/
+GET {{baseUrl}}/health
+
+### ============================================
+### SYNC - Data ingest & reset
+### ============================================
+GET {{baseUrl}}/sync/ingest/status
+POST {{baseUrl}}/sync/ingest
+POST {{baseUrl}}/sync/reset
+
+### ============================================
+### LEADERBOARD & DATA
+### ============================================
+GET {{baseUrl}}/leaderboard
+GET {{baseUrl}}/correlation-data
+
+### ============================================
+### READINESS (use bibs from your data: 90001, 90004, 90019, etc.)
+### ============================================
+GET {{baseUrl}}/readiness/90001
+GET {{baseUrl}}/readiness/scatter-data
+GET {{baseUrl}}/readiness/station-by-gym
+GET {{baseUrl}}/readiness/breakdown
+GET {{baseUrl}}/readiness/top10
+
+### ============================================
+### DEBUG (diagnose Streamlit "No data")
+### ============================================
+GET {{baseUrl}}/debug/data-status
+
+### ============================================
+### REPORTS & ATHLETE
+### ============================================
+GET {{baseUrl}}/generate-report/90001
+GET {{baseUrl}}/athlete/90001

@@ -1,0 +1,101 @@
+# HYROX Race-Ready Pipeline - Infrastructure
+# Spin up Redis and PostgreSQL for the pipeline
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: hyrox_postgres
+    environment:
+      POSTGRES_USER: hyrox
+      POSTGRES_PASSWORD: hyrox_secret
+      POSTGRES_DB: hyrox_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hyrox -d hyrox_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  pgweb:
+    image: sosedoff/pgweb
+    container_name: hyrox_pgweb
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    environment:
+      DATABASE_URL: "postgresql://hyrox:hyrox_secret@postgres:5432/hyrox_db?sslmode=disable"
+    restart: always
+
+  redis:
+    image: redis:7-alpine
+    container_name: hyrox_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis-commander:
+    image: ghcr.io/joeferner/redis-commander:latest
+    container_name: hyrox_redis_commander
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8082:8081"
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    restart: always
+
+  api:
+    build: .
+    container_name: hyrox_api
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://hyrox:hyrox_secret@postgres:5432/hyrox_db
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /app/data
+    volumes:
+      - ./data:/app/data
+      - ./reports:/app/reports
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  streamlit:
+    build: .
+    container_name: hyrox_streamlit
+    command: streamlit run ui.py --server.port=8501 --server.address=0.0.0.0
+    ports:
+      - "8501:8501"
+    environment:
+      API_BASE: http://api:8000
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      - api
+
+  ingest:
+    build: .
+    container_name: hyrox_ingest
+    command: python scripts/ingest_data.py
+    volumes:
+      - ./data:/app/data
+    profiles:
+      - tools
+
+volumes:
+  postgres_data:
+  redis_data:
