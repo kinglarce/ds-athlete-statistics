@@ -138,28 +138,17 @@ TTL hyrox:osaka_day1:leaderboard
 
 ## Data Loaders
 
-**Correlation:** Osaka race data joins with gym benchmarks on the `email` column. To improve correlation (so more athletes get gym attribution), run:
+**Correlation:** Previous race data joins with gym benchmarks on the `email` column. Set `RACE_NAME` (default: osaka) for file discovery. Gyms are auto-discovered from `*_athlete_benchmarks.csv`.
 
-```bash
-python scripts/update_osaka_emails.py
-```
+To improve correlation: `RACE_NAME=osaka python scripts/update_osaka_emails.py`
 
-This updates `Osaka - Flag Mailing List.xlsx` so entries match gym benchmark files. Use sample addresses (e.g. `athlete@example.com`) in benchmark CSVs. A backup is saved as `Osaka - Flag Mailing List.backup.xlsx`.
-
-Source files live in `data/sources/`. Create the folder and place:
+Source files in `data/sources/`:
 
 | Source | Format |
 |--------|--------|
-| Participants in Workout Osaka Day 1.xlsx | Excel or `-SQL.csv` |
-| Participants in Workout Osaka Day 2.xlsx | Excel or `-SQL.csv` |
-| Participants in Workout Osaka Day 3.xlsx | Excel or `-SQL.csv` |
-| Osaka - Flag Mailing List.xlsx | Excel (fallback when Day files lack per-athlete data) |
-| Kaggle_Benchmarks.csv | CSV |
-| arcanys_athlete_benchmarks.csv | CSV |
-| subtero_athlete_benchmarks.csv | CSV |
-| subtero_underground_athlete_benchmarks.csv | CSV (includes ski_erg, sled_push, sled_pull, burpees_broad_jump, row_1000m) |
-| ethos_athlete_benchmarks.csv | CSV |
-| lokal_active_athlete_benchmarks.csv | CSV |
+| Participants in Workout {race} Day 1-3.xlsx | Excel or CSV (race from RACE_NAME) |
+| {race} - Flag Mailing List.xlsx | Excel (fallback when Day files lack per-athlete data) |
+| *\_athlete_benchmarks.csv | CSV (any gym; e.g. arcanys, subtero, mygym) |
 
 ## Cleaning & Anonymization
 
@@ -325,6 +314,8 @@ Edit `.env` and set `POSTGRES_PASSWORD` (and optionally `POSTGRES_USER`, `POSTGR
 - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` – PostgreSQL credentials
 - `DATABASE_URL` – Full connection string (for local runs)
 - `REDIS_URL` – Redis connection string
+- `RACE_NAME` – Previous race name (default: osaka); used for file discovery
+- `BENCHMARK_GLOB` – Pattern for gym benchmark files (default: `*_athlete_benchmarks.csv`)
 
 ## Project Structure
 

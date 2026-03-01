@@ -9,9 +9,8 @@ End-to-end workflow: file setup → ingest → clean → compare → visualize.
 - Docker & Docker Compose
 - `.env` file (copy from `.env.example` and set `POSTGRES_PASSWORD` for production)
 - Data files in `data/sources/`:
-  - `Participants in Workout Osaka Day 1.xlsx` (or Day 2, 3)
-  - `Osaka - Flag Mailing List.xlsx` (used when Participants have no per-athlete data)
-  - Gym benchmark CSVs (arcanys, subtero, ethos, etc.)
+  - `Participants in Workout {race} Day 1-3.xlsx` (or `{race} - Flag Mailing List.xlsx`)
+  - `*_athlete_benchmarks.csv` (any gym; set `RACE_NAME` and `BENCHMARK_GLOB` via env)
 
 ---
 
@@ -52,8 +51,8 @@ Ensure source files exist in `data/sources/`:
 
 ```bash
 ls -la data/sources/
-# Osaka: Participants in Workout Osaka Day 1.xlsx (or 2, 3), Osaka - Flag Mailing List.xlsx
-# Gym benchmarks: arcanys, subtero, subtero_underground, ethos, lokal_active
+# Race: Participants in Workout {RACE_NAME} Day 1-3.xlsx or {RACE_NAME} - Flag Mailing List.xlsx
+# Gyms: any *_athlete_benchmarks.csv (auto-discovered)
 ```
 
 **Gym benchmark files** must include:

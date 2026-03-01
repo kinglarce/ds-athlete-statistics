@@ -2,20 +2,24 @@
 HYROX Data Science Pipeline - Data Ingestion Script.
 
 Ingests:
-- Previous race: Osaka (Participants in Workout Osaka Day 1-3, Osaka Flag Mailing List)
-- Gym benchmarks: arcanys, subtero, subtero_underground, ethos, lokal_active
+- Previous race: configurable (e.g. Osaka, Bangkok) - Participants Day 1-3 + Flag Mailing List
+- Gym benchmarks: auto-discovered via *_athlete_benchmarks.csv in data/sources/
 
-Exports cleaned data with gym attribution for Arcanys vs Subtero comparison.
+Set RACE_NAME (default: osaka) and BENCHMARK_GLOB (default: *_athlete_benchmarks.csv) via env.
 """
 
+import os
 import re
 from pathlib import Path
 
 import pandas as pd
 
+RACE_NAME = os.environ.get("RACE_NAME", "osaka")
+BENCHMARK_GLOB = os.environ.get("BENCHMARK_GLOB", "*_athlete_benchmarks.csv")
+
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-SOURCES_DIR = DATA_DIR / "sources"  # CSV/Excel source files (benchmarks, Osaka)
-OUTPUT_DIR = DATA_DIR / "processed"  # Cleaned output (osaka_unified.csv, athlete_cleaned.csv)
+SOURCES_DIR = DATA_DIR / "sources"
+OUTPUT_DIR = DATA_DIR / "processed"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -48,10 +52,22 @@ def _mask_name_with_athlete_id(bib: str | int) -> str:
     return f"ATHLETE_{str(bib).zfill(6)}"
 
 
-def load_osaka_day(file_path: Path, day: int) -> pd.DataFrame:
+def _race_flag_path() -> Path | None:
+    """Resolve Flag Mailing List path for current race (e.g. Osaka - Flag Mailing List.xlsx)."""
+    for base in (SOURCES_DIR, DATA_DIR):
+        p = base / f"{RACE_NAME.title()} - Flag Mailing List.xlsx"
+        if p.exists():
+            return p
+    for base in (SOURCES_DIR, DATA_DIR):
+        for f in base.glob("* - Flag Mailing List.xlsx"):
+            return f  # Use first match if race-specific not found
+    return None
+
+
+def load_race_day(file_path: Path, day: int) -> pd.DataFrame:
     """
-    Load Osaka Day N data from Excel or CSV.
-    Excel Export Worksheet has time-based aggregate data; we use Osaka Flag for per-athlete.
+    Load race Day N data from Excel or CSV.
+    Export Worksheet may have aggregate data; falls back to Flag Mailing List for per-athlete.
     """
     suffix = file_path.suffix.lower()
     if suffix in (".xlsx", ".xls"):
@@ -65,11 +81,9 @@ def load_osaka_day(file_path: Path, day: int) -> pd.DataFrame:
             for x in ["START_NO", "FINISHNET", "BIB", "PARTICIPANT"]
         )
         if not has_per_athlete:
-            flag_path = SOURCES_DIR / "Osaka - Flag Mailing List.xlsx"
-            if not flag_path.exists():
-                flag_path = DATA_DIR / "Osaka - Flag Mailing List.xlsx"
-            if flag_path.exists():
-                return _load_osaka_flag_by_day(flag_path, day)
+            flag_path = _race_flag_path()
+            if flag_path:
+                return _load_flag_by_day(flag_path, day)
             return pd.DataFrame()
     else:
         df = pd.read_csv(file_path)
@@ -78,8 +92,8 @@ def load_osaka_day(file_path: Path, day: int) -> pd.DataFrame:
     return df
 
 
-def _load_osaka_flag_by_day(flag_path: Path, day: int) -> pd.DataFrame:
-    """Load per-athlete data from Osaka Flag Mailing List (has bib, finish)."""
+def _load_flag_by_day(flag_path: Path, day: int) -> pd.DataFrame:
+    """Load per-athlete data from Flag Mailing List (has bib, finish)."""
     xl = pd.ExcelFile(flag_path)
     frames = []
     for sheet in xl.sheet_names:
@@ -114,31 +128,29 @@ def _load_osaka_flag_by_day(flag_path: Path, day: int) -> pd.DataFrame:
     return out
 
 
-def load_all_osaka_days() -> dict[int, pd.DataFrame]:
-    """Load Osaka Day 1, 2, 3 from Excel or CSV."""
+def load_all_race_days() -> dict[int, pd.DataFrame]:
+    """Load race Day 1, 2, 3 from Excel or CSV. Race name from RACE_NAME env."""
     result = {}
+    race_title = RACE_NAME.title()
     for day in (1, 2, 3):
         for pattern in [
-            f"Participants in Workout Osaka Day {day}.xlsx",
-            f"Participants in Workout Osaka Day {day}-SQL.csv",
-            f"Participants in Workout Osaka Day {day}.csv",
+            f"Participants in Workout {race_title} Day {day}.xlsx",
+            f"Participants in Workout {race_title} Day {day}-SQL.csv",
+            f"Participants in Workout {race_title} Day {day}.csv",
         ]:
             path = SOURCES_DIR / pattern
             if not path.exists() and DATA_DIR != SOURCES_DIR:
-                path = DATA_DIR / pattern  # fallback for backward compatibility
+                path = DATA_DIR / pattern
             if path.exists():
-                df = load_osaka_day(path, day)
+                df = load_race_day(path, day)
                 if not df.empty:
                     result[day] = df
                 break
-    # If no per-athlete data from Day files, use Osaka Flag for all 3 days (simulate pace)
     if not result:
-        flag_path = SOURCES_DIR / "Osaka - Flag Mailing List.xlsx"
-        if not flag_path.exists():
-            flag_path = DATA_DIR / "Osaka - Flag Mailing List.xlsx"
-        if flag_path.exists():
+        flag_path = _race_flag_path()
+        if flag_path:
             for day in (1, 2, 3):
-                result[day] = _load_osaka_flag_by_day(flag_path, day)
+                result[day] = _load_flag_by_day(flag_path, day)
     # Ensure we have 3 days for pace consistency - replicate with small variance if needed
     if len(result) == 1:
         base_day = list(result.keys())[0]
@@ -248,18 +260,28 @@ def _load_gym_benchmarks(file_path: Path, gym_name: str) -> pd.DataFrame:
     return result
 
 
-def load_gym_benchmarks(previous_race_emails: list[str] | None = None) -> pd.DataFrame:
-    """Load gym benchmarks (Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active), merge with gym column."""
-    def _bench_path(name: str) -> Path:
-        p = SOURCES_DIR / name
-        return p if p.exists() else DATA_DIR / name
+def _discover_gym_benchmark_files() -> list[tuple[Path, str]]:
+    """Find gym benchmark files via glob. Returns [(path, gym_name), ...]. Gym from filename stem."""
+    seen_gyms: set[str] = set()
+    results: list[tuple[Path, str]] = []
+    for base in (SOURCES_DIR, DATA_DIR):
+        if not base.exists():
+            continue
+        for p in sorted(base.glob(BENCHMARK_GLOB)):
+            gym = p.stem.replace("_athlete_benchmarks", "").replace("_benchmarks", "")
+            if gym and gym not in seen_gyms:
+                seen_gyms.add(gym)
+                results.append((p, gym))
+    return results
 
-    arcanys = _load_gym_benchmarks(_bench_path("arcanys_athlete_benchmarks.csv"), "arcanys")
-    subtero = _load_gym_benchmarks(_bench_path("subtero_athlete_benchmarks.csv"), "subtero")
-    subtero_ug = _load_gym_benchmarks(_bench_path("subtero_underground_athlete_benchmarks.csv"), "subtero_underground")
-    ethos = _load_gym_benchmarks(_bench_path("ethos_athlete_benchmarks.csv"), "ethos")
-    lokal_active = _load_gym_benchmarks(_bench_path("lokal_active_athlete_benchmarks.csv"), "lokal_active")
-    combined = pd.concat([arcanys, subtero, subtero_ug, ethos, lokal_active], ignore_index=True)
+
+def load_gym_benchmarks(previous_race_emails: list[str] | None = None) -> pd.DataFrame:
+    """Load gym benchmarks from *_athlete_benchmarks.csv files (auto-discovered)."""
+    discovered = _discover_gym_benchmark_files()
+    if not discovered:
+        return pd.DataFrame()
+    frames = [_load_gym_benchmarks(path, gym) for path, gym in discovered]
+    combined = pd.concat([f for f in frames if not f.empty], ignore_index=True)
     if combined.empty:
         return pd.DataFrame()
     # Dedupe by email (first gym wins)
@@ -279,13 +301,13 @@ def load_gym_benchmarks(previous_race_emails: list[str] | None = None) -> pd.Dat
     return combined
 
 
-def build_unified_osaka(osaka_by_day: dict[int, pd.DataFrame]) -> pd.DataFrame:
+def build_unified_race(race_by_day: dict[int, pd.DataFrame]) -> pd.DataFrame:
     """
-    Build unified Osaka dataset with bib as athlete_id, anonymized names,
+    Build unified race dataset with bib as athlete_id, anonymized names,
     timing columns in total seconds.
     """
     all_rows = []
-    for day, df in osaka_by_day.items():
+    for day, df in race_by_day.items():
         if df.empty:
             continue
         df = df.copy()
@@ -319,12 +341,9 @@ def build_unified_osaka(osaka_by_day: dict[int, pd.DataFrame]) -> pd.DataFrame:
     return pd.concat(all_rows, ignore_index=True)
 
 
-def derive_sled_push_seconds(osaka_df: pd.DataFrame, kaggle_df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Derive sled push time when not in source. Uses finish time and deadlift for estimate.
-    Join Osaka and Kaggle on email for correlation.
-    """
-    osaka = osaka_df.copy()
+def derive_sled_push_seconds(race_df: pd.DataFrame, kaggle_df: pd.DataFrame) -> pd.DataFrame:
+    """Derive sled push when missing. Joins race and benchmarks on email."""
+    osaka = race_df.copy()
     osaka["email"] = osaka["email"].astype(str).str.strip().str.lower()
     kaggle_df = kaggle_df.copy()
     kaggle_df["email"] = kaggle_df["email"].astype(str).str.strip().str.lower()
@@ -341,15 +360,16 @@ def derive_sled_push_seconds(osaka_df: pd.DataFrame, kaggle_df: pd.DataFrame) ->
 
 
 def main() -> None:
-    """Run full ingestion pipeline: previous race (Osaka) + gym benchmarks (Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active)."""
-    print("Loading previous race (Osaka) Day 1, 2, 3...")
-    osaka_by_day = load_all_osaka_days()
-    if not osaka_by_day:
-        print("No previous race data found. Ensure Osaka Flag Mailing List or Participants files exist.")
+    """Run ingestion: previous race (RACE_NAME) + gym benchmarks (auto-discovered)."""
+    print(f"Loading previous race ({RACE_NAME}) Day 1, 2, 3...")
+    race_by_day = load_all_race_days()
+    if not race_by_day:
+        print(f"No race data found. Add Participants in Workout {RACE_NAME.title()} Day 1-3 or * - Flag Mailing List.xlsx")
         return
-    unified = build_unified_osaka(osaka_by_day)
+    unified = build_unified_race(race_by_day)
     emails = unified["email"].dropna().astype(str).str.strip().str.lower().unique().tolist()
-    print("Loading gym benchmarks (Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active)...")
+    gym_files = _discover_gym_benchmark_files()
+    print(f"Loading gym benchmarks ({len(gym_files)} files: {[g for _, g in gym_files]})...")
     benchmarks = load_gym_benchmarks(previous_race_emails=emails)
     if benchmarks.empty:
         print("No gym benchmarks found. Using default deadlift for sled derivation.")
@@ -359,7 +379,7 @@ def main() -> None:
             "deadlift_1rm_kg": 120,
         })
     unified = derive_sled_push_seconds(unified, benchmarks)
-    out_path = OUTPUT_DIR / "osaka_unified.csv"
+    out_path = OUTPUT_DIR / f"{RACE_NAME}_unified.csv"
     unified.to_csv(out_path, index=False)
     print(f"Wrote {out_path} ({len(unified)} rows)")
     benchmarks_path = OUTPUT_DIR / "athlete_cleaned.csv"

@@ -3,6 +3,7 @@
 import json
 import logging
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -61,7 +62,7 @@ except Exception:
 
 app = FastAPI(
     title="HYROX Race-Ready Pipeline",
-    description="Data injection and readiness scoring for HYROX APAC. Uses Previous Race data (e.g. Osaka) and Athletes Data (gym benchmarks) for Arcanys vs Subtero comparison.",
+    description="Data injection and readiness scoring for HYROX APAC. Race-agnostic (RACE_NAME) and gym-agnostic (*_athlete_benchmarks.csv).",
     version="1.0.0",
 )
 
@@ -78,7 +79,7 @@ async def debug_data_status(db: Session = Depends(get_db)):
     """Diagnose why Streamlit shows 'No data'. Use after POST /sync/ingest."""
     from app.config import settings
     base = Path(settings.data_dir) / "processed" if settings.data_dir else Path(__file__).resolve().parent.parent / "data" / "processed"
-    osaka_path = base / "osaka_unified.csv"
+    race_path = base / settings.race_unified_filename
     kaggle_path = base / "athlete_cleaned.csv"
     from app.models import Athlete
     db_count = db.query(Athlete).filter(Athlete.readiness_score.isnot(None)).count()
@@ -88,7 +89,7 @@ async def debug_data_status(db: Session = Depends(get_db)):
     return JSONResponse(
         content={
             "data_dir": str(base.parent),
-            "osaka_unified_exists": osaka_path.exists(),
+            "osaka_unified_exists": race_path.exists(),
             "athlete_cleaned_exists": kaggle_path.exists(),
             "db_athletes_with_readiness": db_count,
             "redis_leaderboard_count": len(lb) if lb else 0,
@@ -116,7 +117,7 @@ async def debug_cache():
         )
 
     keys_info = [
-        (LEADERBOARD_KEY, "Leaderboard (Osaka Day 1 readiness)"),
+        (LEADERBOARD_KEY, "Race readiness leaderboard"),
         (TOP_STRENGTH_CACHE_KEY, "Top 10 Strength Transfer"),
         (ATHLETES_STAGED_KEY, "Staged athletes from DB"),
     ]
@@ -172,9 +173,9 @@ async def sync_ingest_status():
     """Check if ingest has completed. Requires Previous Race + Athletes Data."""
     from app.config import settings
     base = Path(settings.data_dir) / "processed" if settings.data_dir else Path(__file__).resolve().parent.parent / "data" / "processed"
-    osaka_path = base / "osaka_unified.csv"
+    race_path = base / settings.race_unified_filename
     kaggle_path = base / "athlete_cleaned.csv"
-    osaka_exists = osaka_path.exists()
+    osaka_exists = race_path.exists()
     kaggle_exists = kaggle_path.exists()
     ready = osaka_exists and kaggle_exists
     return JSONResponse(
@@ -189,12 +190,15 @@ async def sync_ingest_status():
 
 def _run_process_script() -> tuple[int, str]:
     """Run ingest_data.py (clean data → data/processed). Returns (returncode, stdout)."""
+    from app.config import settings
     script = Path(__file__).resolve().parent.parent / "scripts" / "ingest_data.py"
+    env = {**os.environ, "RACE_NAME": settings.race_name, "BENCHMARK_GLOB": settings.benchmark_glob}
     result = subprocess.run(
         [sys.executable, str(script)],
         capture_output=True,
         text=True,
         cwd=str(script.parent.parent),
+        env=env,
     )
     return result.returncode, result.stdout or result.stderr or ""
 
@@ -203,7 +207,7 @@ def _run_process_script() -> tuple[int, str]:
 async def sync_process():
     """
     Step 1: Clean source data and write to data/processed.
-    Reads from data/sources (or data/), outputs osaka_unified.csv and athlete_cleaned.csv.
+    Reads from data/sources. Outputs {race}_unified.csv and athlete_cleaned.csv (RACE_NAME env).
     """
     returncode, stdout = _run_process_script()
     if returncode != 0:
@@ -222,7 +226,7 @@ async def sync_process():
 async def sync_db(db: Session = Depends(get_db)):
     """
     Step 2: Sync data/processed to PostgreSQL and warm Redis cache.
-    Requires osaka_unified.csv and athlete_cleaned.csv (run POST /sync/process first).
+    Requires {race}_unified.csv and athlete_cleaned.csv (run POST /sync/process first).
     """
     reset_cache()
     try:

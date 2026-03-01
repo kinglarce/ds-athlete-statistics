@@ -122,11 +122,14 @@ def _ensure_df(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _gym_chart(df: pd.DataFrame, value_col: str, title: str, xlabel: str, chart_type: str = "hist") -> None:
-    """Render gym comparison chart (histogram or boxplot)."""
+    """Render gym comparison chart (histogram or boxplot). Gyms from data."""
     if df.empty or "gym" not in df.columns or value_col not in df.columns:
         return
+    gym_names = sorted(df["gym"].dropna().astype(str).str.lower().unique().tolist())
+    if not gym_names:
+        return
     fig, ax = plt.subplots(figsize=(10, 5))
-    for gym in ["arcanys", "subtero", "subtero_underground", "ethos", "lokal_active"]:
+    for i, gym in enumerate(gym_names):
         sub = df[df["gym"].fillna("").str.lower() == gym]
         if not sub.empty:
             vals = sub[value_col].dropna()
@@ -134,12 +137,11 @@ def _gym_chart(df: pd.DataFrame, value_col: str, title: str, xlabel: str, chart_
                 if chart_type == "hist":
                     ax.hist(vals, bins=12, alpha=0.6, label=gym.replace("_", " ").title(), edgecolor="white")
                 else:
-                    ax.boxplot([sub[value_col].dropna()], positions=[["arcanys", "subtero", "subtero_underground", "ethos", "lokal_active"].index(gym)],
-                               labels=[gym.replace("_", " ").title()], patch_artist=True)
+                    ax.boxplot([sub[value_col].dropna()], positions=[i], labels=[gym.replace("_", " ").title()], patch_artist=True)
     if chart_type == "hist":
         ax.set_xlabel(xlabel)
         ax.set_ylabel("Athletes")
-    ax.set_title(f"{title} — Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active vs Subtero Underground")
+    ax.set_title(f"{title} — by gym")
     ax.legend()
     ax.grid(True, alpha=0.3)
     st.pyplot(fig)

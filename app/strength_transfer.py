@@ -16,19 +16,19 @@ from app.station_scoring import READY_SCORE_THRESHOLD, compute_station_scores
 
 
 def load_processed_data() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Load processed Osaka and Kaggle data from ingest script output."""
+    """Load processed race and benchmark data from ingest output."""
     from app.config import settings
     if settings.data_dir:
         base = Path(settings.data_dir) / "processed"
     else:
         base = Path(__file__).resolve().parent.parent / "data" / "processed"
-    osaka_path = base / "osaka_unified.csv"
-    kaggle_path = base / "athlete_cleaned.csv"
-    if not osaka_path.exists():
+    race_path = base / settings.race_unified_filename
+    if not race_path.exists():
         return pd.DataFrame(), pd.DataFrame()
-    osaka = pd.read_csv(osaka_path)
+    race_df = pd.read_csv(race_path)
+    kaggle_path = base / "athlete_cleaned.csv"
     kaggle = pd.read_csv(kaggle_path) if kaggle_path.exists() else pd.DataFrame()
-    return osaka, kaggle
+    return race_df, kaggle
 
 
 def compute_strength_transfer(osaka_df: pd.DataFrame, kaggle_df: pd.DataFrame) -> pd.DataFrame:

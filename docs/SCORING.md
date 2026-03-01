@@ -84,9 +84,9 @@ Thresholds are based on HYROXDataLab and typical 1:20–1:30 finisher profiles.
 
 ## Data Sources
 
-- **Previous race**: Osaka (Participants Day 1–3, Flag Mailing List) – finish times, bibs, correlation key
-- **Benchmarks**: `arcanys_athlete_benchmarks.csv`, `subtero_athlete_benchmarks.csv`, etc. – gym-attributed training data
-- **Join key**: `email` (normalized, lowercased; use sample addresses like `athlete@example.com` in examples)
+- **Previous race**: Configurable (RACE_NAME; e.g. osaka, bangkok) – Participants Day 1–3 or Flag Mailing List
+- **Benchmarks**: `*_athlete_benchmarks.csv` (auto-discovered; gym-agnostic)
+- **Join key**: `email` (normalized, lowercased)
 
 ### Benchmark Columns
 
@@ -118,4 +118,4 @@ Thresholds are based on HYROXDataLab and typical 1:20–1:30 finisher profiles.
 - **Sled Push**: Uses `sled_push_seconds` from previous race (Osaka) when gym benchmarks lack sled times.
 - **Sled Pull**: Uses sled push time as proxy (same movement pattern).
 - **Ski Erg**: Uses 2k row time scaled to 1000 m when no ski erg data.
-- **Farmers Carry** & **Lunges**: Use `farmers_carry_sec` and `lunges_sec` from `arcanys_athlete_benchmarks.csv` and `subtero_athlete_benchmarks.csv`.
+- **Farmers Carry** & **Lunges**: Use `farmers_carry_sec` and `lunges_sec` from gym benchmark files.

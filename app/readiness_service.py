@@ -241,7 +241,7 @@ def get_station_readiness_by_athlete(bib: str) -> dict | None:
 def get_station_readiness_by_gym() -> list[dict]:
     """
     Return per-gym, per-station readiness: count of athletes ready (pts > 0) vs total.
-    For Arcanys vs Subtero comparison.
+    Gyms are derived from data (gym column) - no hardcoded list.
     """
     df = _ensure_readiness()
     if df.empty or "gym" not in df.columns:
@@ -249,9 +249,9 @@ def get_station_readiness_by_gym() -> list[dict]:
     station_cols = [c for c in STATION_LABELS if c in df.columns]
     if not station_cols:
         return []
+    gym_names = sorted(df["gym"].dropna().astype(str).str.lower().unique().tolist())
     result = []
-    from app.config import GYM_NAMES
-    for gym in GYM_NAMES:
+    for gym in gym_names:
         sub = df[df["gym"].fillna("").str.lower() == gym]
         if sub.empty:
             continue

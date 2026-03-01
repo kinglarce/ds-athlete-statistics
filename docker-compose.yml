@@ -91,6 +91,9 @@ services:
     build: .
     container_name: hyrox_ingest
     command: python scripts/ingest_data.py
+    environment:
+      RACE_NAME: ${RACE_NAME:-osaka}
+      BENCHMARK_GLOB: ${BENCHMARK_GLOB:-*_athlete_benchmarks.csv}
     volumes:
       - ./data:/app/data
     profiles:
