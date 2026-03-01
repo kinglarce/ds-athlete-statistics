@@ -87,7 +87,7 @@ Race Ready if total station score > 75.
 curl "http://localhost:8000/sync/ingest/status"
 ```
 
-Or use `hyrox.http` → `GET /sync/ingest/status`.
+Or use `sample.http` → `GET /sync/ingest/status`.
 
 - `"status": "pending"` → no processed data yet
 - `"status": "ready"` → processed data exists
@@ -102,7 +102,7 @@ If you want a fresh run:
 curl -X POST "http://localhost:8000/sync/reset"
 ```
 
-Or use `hyrox.http` → `POST /sync/reset`.
+Or use `sample.http` → `POST /sync/reset`.
 
 This removes:
 
@@ -137,7 +137,7 @@ curl -X POST "http://localhost:8000/sync/process"   # 1. Clean → data/processe
 curl -X POST "http://localhost:8000/sync/db"       # 2. Sync to DB + Redis
 ```
 
-Or use `hyrox.http` → `POST /sync/ingest` (or `POST /sync/process`, `POST /sync/db`).
+Or use `sample.http` → `POST /sync/ingest` (or `POST /sync/process`, `POST /sync/db`).
 
 What happens:
 
@@ -175,7 +175,7 @@ Expect `"status": "ready"`.
 curl "http://localhost:8000/readiness/90001"
 ```
 
-Or use `hyrox.http` → `GET /readiness/90001`.
+Or use `sample.http` → `GET /readiness/90001`.
 
 **Top 10 Strength Transfer**
 
@@ -239,7 +239,7 @@ FastAPI Swagger UI for all endpoints.
 curl -O -J "http://localhost:8000/generate-report/90001"
 ```
 
-Or use `hyrox.http` → `GET /generate-report/90001`.
+Or use `sample.http` → `GET /generate-report/90001`.
 
 PDF saved in `reports/`.
 

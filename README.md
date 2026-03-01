@@ -1,6 +1,6 @@
-# HYROX Data Science Pipeline
+# DS Athlete Statistic
 
-A data pipeline for HYROX APAC that turns raw event logs into professional athlete insights. Demo for APAC Manager: predict race readiness for Bangkok.
+A data pipeline that turns raw event logs into professional athlete insights. Predict race readiness and compare gym performance.
 
 ## Architecture
 
@@ -270,7 +270,7 @@ Open `http://localhost:8501` for scatter plot (Deadlift vs Sled Push) and readin
 
 ## Scaling to 18,000 Athletes in Bangkok
 
-This pipeline helps HYROX APAC scale to Bangkok by:
+This pipeline helps scale athlete analytics by:
 
 1. **Automated Ingestion** – Process race and benchmark data via `POST /sync/ingest`
 2. **Anonymization** – GDPR-friendly athlete handling for analytics
