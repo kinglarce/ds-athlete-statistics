@@ -1,20 +1,20 @@
 # HYROX Race-Ready Pipeline - Infrastructure
-# Spin up Redis and PostgreSQL for the pipeline
+# Optional: copy .env.example to .env and set POSTGRES_PASSWORD. Uses defaults (changeme) if .env missing.
 
 services:
   postgres:
     image: postgres:16-alpine
     container_name: hyrox_postgres
     environment:
-      POSTGRES_USER: hyrox
-      POSTGRES_PASSWORD: hyrox_secret
-      POSTGRES_DB: hyrox_db
+      POSTGRES_USER: ${POSTGRES_USER:-hyrox}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${POSTGRES_DB:-hyrox_db}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U hyrox -d hyrox_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hyrox} -d ${POSTGRES_DB:-hyrox_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -28,7 +28,7 @@ services:
     ports:
       - "8081:8081"
     environment:
-      DATABASE_URL: "postgresql://hyrox:hyrox_secret@postgres:5432/hyrox_db?sslmode=disable"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-hyrox}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-hyrox_db}?sslmode=disable"
     restart: always
 
   redis:
@@ -62,8 +62,8 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql://hyrox:hyrox_secret@postgres:5432/hyrox_db
-      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hyrox}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-hyrox_db}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       DATA_DIR: /app/data
     volumes:
       - ./data:/app/data

@@ -14,7 +14,6 @@ from app.data_ingestion import (
 )
 from app.models import Athlete
 from app.redis_client import cache_leaderboard, LEADERBOARD_KEY
-from app.snowflake_connector import export_ready_for_bangkok_report
 
 
 def run_sync(
@@ -75,13 +74,9 @@ def run_sync(
     )
     cache_leaderboard(LEADERBOARD_KEY, leaderboard)
 
-    # Simulate Bangkok report export
-    bangkok_report = export_ready_for_bangkok_report(merged)
-
     return {
         "athletes_processed": len(merged),
         "leaderboard_cached": True,
-        "bangkok_report": bangkok_report,
     }
 
 

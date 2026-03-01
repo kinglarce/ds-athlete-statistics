@@ -7,6 +7,7 @@ End-to-end workflow: file setup → ingest → clean → compare → visualize.
 ## Prerequisites
 
 - Docker & Docker Compose
+- `.env` file (copy from `.env.example` and set `POSTGRES_PASSWORD` for production)
 - Data files in `data/sources/`:
   - `Participants in Workout Osaka Day 1.xlsx` (or Day 2, 3)
   - `Osaka - Flag Mailing List.xlsx` (used when Participants have no per-athlete data)
@@ -57,7 +58,7 @@ ls -la data/sources/
 
 **Gym benchmark files** must include:
 
-- `email` (correlates to previous race `EMAIL`)
+- `email` (correlates to previous race; use athlete@example.com in samples)
 - `1rm_deadlift_kg`
 - `5k_run_time_min` (or `5k_run_time`)
 - `wall_ball_unbroken` (optional)
@@ -209,13 +210,13 @@ Open: **http://localhost:8081**
 
 - Connect to: `postgres` (host: postgres, port: 5432)
 
-If pgweb connects via env:
+If pgweb connects manually, use values from `.env` (copy from `.env.example`):
 
 - Host: `postgres`
 - Port: `5432`
-- User: `hyrox`
-- Password: `hyrox_secret`
-- Database: `hyrox_db`
+- User: from `POSTGRES_USER`
+- Password: from `POSTGRES_PASSWORD`
+- Database: from `POSTGRES_DB`
 
 Use pgweb to browse tables (e.g. `athletes` if you use POST /sync).
 

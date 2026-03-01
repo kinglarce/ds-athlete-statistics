@@ -138,13 +138,13 @@ TTL hyrox:osaka_day1:leaderboard
 
 ## Data Loaders
 
-**Email correlation:** Osaka race data joins with gym benchmarks on `email`. To improve correlation (so more athletes get gym attribution), run:
+**Correlation:** Osaka race data joins with gym benchmarks on the `email` column. To improve correlation (so more athletes get gym attribution), run:
 
 ```bash
 python scripts/update_osaka_emails.py
 ```
 
-This updates `Osaka - Flag Mailing List.xlsx` so emails match gym benchmark files (arcanys, subtero, subtero_underground, ethos, lokal_active). A backup is saved as `Osaka - Flag Mailing List.backup.xlsx`.
+This updates `Osaka - Flag Mailing List.xlsx` so entries match gym benchmark files. Use sample addresses (e.g. `athlete@example.com`) in benchmark CSVs. A backup is saved as `Osaka - Flag Mailing List.backup.xlsx`.
 
 Source files live in `data/sources/`. Create the folder and place:
 
@@ -288,8 +288,7 @@ This pipeline helps HYROX APAC scale to Bangkok by:
 2. **Anonymization** – GDPR-friendly athlete handling for analytics
 3. **Low-Latency Leaderboards** – Redis caching for real-time Osaka Day 1 rankings
 4. **Readiness Scoring** – Objective metrics (Aerobic Efficiency, Strength Transfer) to prioritize athlete support
-5. **Data Warehouse Ready** – Snowflake connector simulates exporting "Race Ready" reports for BI dashboards and regional planning
-6. **Visualization** – Streamlit charts for coaches and operations to identify gaps and trends
+5. **Visualization** – Streamlit charts for coaches and operations to identify gaps and trends
 
 ## Data File Formats
 
@@ -315,11 +314,17 @@ This pipeline helps HYROX APAC scale to Bangkok by:
 
 ## Environment Variables
 
-Copy `.env.example` to `.env` and adjust:
+Copy `.env.example` to `.env` before first run:
 
-- `DATABASE_URL` – PostgreSQL connection string
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and set `POSTGRES_PASSWORD` (and optionally `POSTGRES_USER`, `POSTGRES_DB`). Docker Compose loads `.env` for variable substitution. For local `uvicorn`, the app reads `DATABASE_URL` and `REDIS_URL` from `.env`.
+
+- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` – PostgreSQL credentials
+- `DATABASE_URL` – Full connection string (for local runs)
 - `REDIS_URL` – Redis connection string
-- `SNOWFLAKE_*` – Optional, for real Snowflake export
 
 ## Project Structure
 

@@ -14,9 +14,6 @@ redis==5.2.1
 sqlalchemy[asyncio]==2.0.36
 psycopg2-binary==2.9.10
 
-# Snowflake connector (simulation)
-snowflake-connector-python==3.14.0
-
 # Visualization
 streamlit==1.41.1
 matplotlib==3.9.2

@@ -84,15 +84,15 @@ Thresholds are based on HYROXDataLab and typical 1:20–1:30 finisher profiles.
 
 ## Data Sources
 
-- **Previous race**: Osaka (Participants Day 1–3, Flag Mailing List) – finish times, bibs, emails
-- **Benchmarks**: `arcanys_athlete_benchmarks.csv`, `subtero_athlete_benchmarks.csv`, `subtero_underground_athlete_benchmarks.csv`, `ethos_athlete_benchmarks.csv`, `lokal_active_athlete_benchmarks.csv` – gym-attributed training data
-- **Join key**: `email` (normalized, lowercased)
+- **Previous race**: Osaka (Participants Day 1–3, Flag Mailing List) – finish times, bibs, correlation key
+- **Benchmarks**: `arcanys_athlete_benchmarks.csv`, `subtero_athlete_benchmarks.csv`, etc. – gym-attributed training data
+- **Join key**: `email` (normalized, lowercased; use sample addresses like `athlete@example.com` in examples)
 
 ### Benchmark Columns
 
 | Column | Required | Description |
 |--------|----------|-------------|
-| email | Yes | Join key to previous race |
+| email | Yes | Join key (sample: athlete@example.com) |
 | 1rm_deadlift_kg | Yes | Deadlift strength for sled push |
 | 5k_run_time_min | Yes | 5k PB (MM:SS or min) |
 | 1km_run_time_min | No | 1km pace; derived from 5k/5 if missing |
