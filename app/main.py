@@ -44,7 +44,7 @@ from app.readiness_service import (
     get_top10_strength_transfer,
     reset_cache,
 )
-from app.report_generator import REPORTS_DIR, generate_report
+from app.report_generator import generate_report
 from app.redis_client import (
     ATHLETES_STAGED_KEY,
     get_cached_json,

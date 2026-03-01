@@ -27,8 +27,7 @@ Use these to confirm the API is running before calling other endpoints.
 | POST   | `/sync/db`            | 200    | Step 2: Sync processed to PostgreSQL + warm Redis                                                                                                                            |
 | POST   | `/sync/ingest`       | 200    | Full pipeline: process + db (backward compatible)                                                                                                                            |
 | POST   | `/sync/ingest`        | 500    | `{"detail":"<stderr if ingest fails>"}`                                                                                                                                      |
-| POST   | `/sync/reset`         | 200    | `{"status":"ok","confirmed":true,"removed":["osaka_unified.csv","athlete_cleaned.csv"],"removed_count":2,"message":"Data reset complete. Run POST /sync/ingest to reload."}` |
-| POST   | `/sync`               | 200    | File upload (osaka_file + kaggle_file multipart). Use `/docs` to test.                                                                                                       |
+| POST   | `/sync/reset`         | 200    | `{"status":"ok","confirmed":true,"removed":[...],"message":"Data reset complete. Run POST /sync/ingest to reload."}` |
 
 
 **Important:** `POST /sync/reset` must use **POST**, not GET. Using GET returns 405 Method Not Allowed. A 404 usually means the path is wrong or the server is running old code.
@@ -56,7 +55,7 @@ Use these to confirm the API is running before calling other endpoints.
 | ------ | ------------------------ | ------ | -------------------------------------------------------------------------------- |
 | GET    | `/generate-report/{bib}` | 200    | PDF file download                                                                |
 | GET    | `/generate-report/{bib}` | 404    | `{"detail":"Athlete not found"}`                                                 |
-| GET    | `/leaderboard`           | 200    | `{"leaderboard":[...]}` or `{"leaderboard":[],"message":"Run POST /sync first"}` |
+| GET    | `/leaderboard`           | 200    | `{"leaderboard":[...]}` or `{"leaderboard":[],"message":"Run POST /sync/ingest first"}` |
 | GET    | `/correlation-data`      | 200    | `{"data":[...]}`                                                                 |
 | GET    | `/athlete/{athlete_id}`  | 200    | Athlete gaps data                                                                |
 | GET    | `/athlete/{athlete_id}`  | 404    | `{"detail":"Athlete not found"}`                                                 |

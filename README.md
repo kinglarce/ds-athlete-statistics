@@ -262,20 +262,19 @@ Open `http://localhost:8501` for scatter plot (Deadlift vs Sled Push) and readin
 | GET | `/readiness/breakdown` | Full readiness metrics for all athletes (Redis) |
 | GET | `/readiness/scatter-data` | Deadlift vs Sled Push for scatter plot |
 | GET | `/readiness/top10` | Top 10 Strength Transfer athletes (Redis cache) |
-| GET | `/leaderboard` | Osaka Day 1 leaderboard (Redis) |
+| GET | `/leaderboard` | Race readiness leaderboard (Redis) |
 | GET | `/athletes/staged` | Staged athletes from DB (Redis) |
 | GET | `/debug/cache` | Inspect Redis cache (keys, TTLs, counts, sample data) |
 | GET | `/generate-report/{bib}` | Generate PDF report, save to /reports |
-| POST | `/sync` | Legacy: upload files for DB sync |
 | GET | `/athlete/{id}` | Legacy: athlete gaps from DB |
 
 ## Scaling to 18,000 Athletes in Bangkok
 
 This pipeline helps HYROX APAC scale to Bangkok by:
 
-1. **Automated Ingestion** – Bulk upload race results and training benchmarks via `/sync`
+1. **Automated Ingestion** – Process race and benchmark data via `POST /sync/ingest`
 2. **Anonymization** – GDPR-friendly athlete handling for analytics
-3. **Low-Latency Leaderboards** – Redis caching for real-time Osaka Day 1 rankings
+3. **Low-Latency Leaderboards** – Redis caching for real-time rankings
 4. **Readiness Scoring** – Objective metrics (Aerobic Efficiency, Strength Transfer) to prioritize athlete support
 5. **Visualization** – Streamlit charts for coaches and operations to identify gaps and trends
 

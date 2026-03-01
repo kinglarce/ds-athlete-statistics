@@ -1,8 +1,4 @@
-"""
-HYROX Data Science Pipeline - Streamlit UI.
-
-Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active vs Subtero Underground: Readiness, Strength, Endurance, Running, Gymnastic, Burpees.
-"""
+"""HYROX Data Science Pipeline - Streamlit UI. Readiness, strength, endurance, gym comparison."""
 
 import os
 from pathlib import Path
@@ -116,31 +112,22 @@ def fetch_cache_status() -> dict | None:
     return None
 
 
-def _ensure_df(df: pd.DataFrame) -> pd.DataFrame:
-    """Return df if not empty; used for chart logic."""
-    return df if df is not None and not df.empty else pd.DataFrame()
-
-
-def _gym_chart(df: pd.DataFrame, value_col: str, title: str, xlabel: str, chart_type: str = "hist") -> None:
-    """Render gym comparison chart (histogram or boxplot). Gyms from data."""
+def _gym_chart(df: pd.DataFrame, value_col: str, title: str, xlabel: str) -> None:
+    """Render gym comparison histogram. Gyms from data."""
     if df.empty or "gym" not in df.columns or value_col not in df.columns:
         return
     gym_names = sorted(df["gym"].dropna().astype(str).str.lower().unique().tolist())
     if not gym_names:
         return
     fig, ax = plt.subplots(figsize=(10, 5))
-    for i, gym in enumerate(gym_names):
+    for gym in gym_names:
         sub = df[df["gym"].fillna("").str.lower() == gym]
         if not sub.empty:
             vals = sub[value_col].dropna()
             if not vals.empty:
-                if chart_type == "hist":
-                    ax.hist(vals, bins=12, alpha=0.6, label=gym.replace("_", " ").title(), edgecolor="white")
-                else:
-                    ax.boxplot([sub[value_col].dropna()], positions=[i], labels=[gym.replace("_", " ").title()], patch_artist=True)
-    if chart_type == "hist":
-        ax.set_xlabel(xlabel)
-        ax.set_ylabel("Athletes")
+                ax.hist(vals, bins=12, alpha=0.6, label=gym.replace("_", " ").title(), edgecolor="white")
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("Athletes")
     ax.set_title(f"{title} — by gym")
     ax.legend()
     ax.grid(True, alpha=0.3)
@@ -155,7 +142,7 @@ def main() -> None:
         layout="wide",
     )
     st.title("🏃 HYROX Athletes Statistics")
-    st.caption("Arcanys, Subtero, Subtero Underground, Ethos, Lokal Active vs Subtero Underground: Gym comparison for upcoming race readiness")
+    st.caption("Gym comparison and race readiness for upcoming events")
 
     tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8, tab9 = st.tabs([
         "📊 Readiness Breakdown",
